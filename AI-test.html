@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中小學使用生成式人工智慧注意事項測驗</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f0f9ff;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .btn-option {
+            transition: all 0.2s;
+        }
+        .btn-option:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .btn-option:active {
+            transform: translateY(0);
+        }
+        /* Loading Spinner */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 2s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Main Container -->
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden min-h-[500px] flex flex-col relative">
+        
+        <!-- Loading Overlay -->
+        <div id="loading-overlay" class="hidden absolute inset-0 bg-white bg-opacity-90 z-50 flex flex-col items-center justify-center">
+            <div class="loader mb-4"></div>
+            <p id="loading-text" class="text-gray-600 font-medium">資料傳輸中...</p>
+        </div>
+
+        <!-- Header -->
+        <div class="bg-blue-600 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold">中小學生成式 AI 注意事項測驗</h1>
+            <p class="text-blue-100 text-sm mt-1">隨機抽取 20 題，滿分 100 分</p>
+        </div>
+
+        <!-- Content Area -->
+        <div class="p-6 flex-grow flex flex-col justify-center">
+
+            <!-- 1. Start Screen -->
+            <div id="start-screen" class="fade-in space-y-6">
+                <div class="text-center text-gray-700 mb-4">
+                    <p>請輸入您的個人資訊以開始測驗</p>
+                </div>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">班級</label>
+                        <input type="text" id="input-class" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="例如：六年三班">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">座號</label>
+                        <input type="number" id="input-seat" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="例如：15">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">姓名</label>
+                        <input type="text" id="input-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="請輸入姓名">
+                    </div>
+                </div>
+
+                <button onclick="startQuiz()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition duration-300 shadow-md mt-4">
+                    開始測驗
+                </button>
+            </div>
+
+            <!-- 2. Quiz Screen -->
+            <div id="quiz-screen" class="hidden fade-in flex flex-col h-full">
+                <div class="flex justify-between items-center text-sm text-gray-500 mb-4 border-b pb-2">
+                    <span id="user-display">考生：</span>
+                    <span id="progress-display">題目：1 / 20</span>
+                </div>
+
+                <div class="flex-grow">
+                    <h2 id="question-text" class="text-xl font-bold text-gray-800 mb-6 leading-relaxed">
+                        題目載入中...
+                    </h2>
+
+                    <div id="options-container" class="space-y-3">
+                        <!-- Options will be injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Result Screen -->
+            <div id="result-screen" class="hidden fade-in text-center space-y-6">
+                <div class="py-8">
+                    <div class="inline-block p-4 rounded-full bg-blue-50 mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <h2 class="text-3xl font-bold text-gray-800 mb-2">測驗完成！</h2>
+                    <p class="text-gray-600 mb-6">考生：<span id="result-name" class="font-bold"></span></p>
+                    
+                    <div class="text-5xl font-black text-blue-600 mb-2" id="final-score">0</div>
+                    <p class="text-gray-500">總分</p>
+                    <p id="submit-status" class="text-sm text-gray-400 mt-2"></p>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <button id="btn-review" onclick="showReview()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-lg transition duration-300 shadow-md">
+                        錯題解析
+                    </button>
+                    <button onclick="location.reload()" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 rounded-lg transition duration-300 shadow-md">
+                        重新測驗
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4. Review Screen -->
+            <div id="review-screen" class="hidden fade-in">
+                <h2 class="text-xl font-bold text-gray-800 mb-4 border-l-4 border-orange-500 pl-3">錯題解析</h2>
+                <div id="review-container" class="space-y-6 h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                    <!-- Review items injected here -->
+                </div>
+                <button onclick="backToResult()" class="mt-4 w-full bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 rounded-lg transition duration-300">
+                    返回成績單
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- 題庫資料 (Data Source) ---
+        // A=0, B=1, C=2, D=3
+        const allQuestions = [
+            { id: 1, q: "生成式人工智慧（Generative AI）的簡稱為？", options: ["GAI", "GenAI", "Geni", "AI-G"], a: 1, exp: "「生成式人工智慧」(Generative AI,簡稱GenAI) (P.1)" },
+            { id: 2, q: "「深偽技術」的英文名稱為何？", options: ["FakeAI", "Deepfake", "FakeVideo", "DeepAI"], a: 1, exp: "「深偽技術」(Deepfake) (P.1)" },
+            { id: 3, q: "GenAI 工具的資料來源主要是？", options: ["未來的預測", "歷史紀錄或舊經驗", "老師的講義", "使用者的直覺"], a: 1, exp: "資料來源是歷史紀錄或舊經驗 (P.1)" },
+            { id: 4, q: "如果 GenAI 的訓練資料本身有成見，結果會如何？", options: ["工具會自動修正", "結果會存在偏差或錯誤", "結果會變得更客觀", "不會有影響"], a: 1, exp: "資料本身具有成見或錯誤，結果也會存在偏差或錯誤 (P.1)" },
+            { id: 5, q: "GenAI 工具是否具備自行判斷結果正確性和合理性的能力？", options: ["是", "否", "視收費版本而定", "僅能判斷數學題"], a: 1, exp: "這些工具無法自行判斷結果的正確性和合理性 (P.1)" },
+            { id: 6, q: "在使用 GenAI 工具時，我們應該具備什麼樣的思考能力？", options: ["依賴性思考", "批判性思考", "快速思考", "負面思考"], a: 1, exp: "應以批判性思考判斷其是否公平 (P.1)" },
+            { id: 7, q: "當對 GenAI 生成內容有疑慮時，首先應向誰詢問？", options: ["網友", "鄰居", "老師或家長", "另一台 AI"], a: 2, exp: "遇有疑慮應向老師或家長詢問 (P.1)" },
+            { id: 8, q: "文件建議「不宜」將 GenAI 產生的未經檢視內容直接用於何處？", options: ["個人筆記", "作業、報告或公開發表", "私下練習", "靈感發想"], a: 1, exp: "不宜直接採信或用於作業、報告或公開發表的內容 (P.1)" },
+            { id: 9, q: "GenAI 可能因為資料不夠多元，導致產生的知識呈現何種狀態？", options: ["多元文化", "全球化", "單一文化", "絕對正確"], a: 2, exp: "工具產生的結果可能只會呈現單一文化的知識 (P.1)" },
+            { id: 10, q: "訊息多樣性減少可能會讓人產生什麼問題？", options: ["記憶力減退", "產生偏見", "增加詞彙量", "視力受損"], a: 1, exp: "甚至會讓人產生偏見 (P.1)" },
+            { id: 11, q: "使用 GenAI 檢視結果時，除了批判性思維，還應結合什麼？", options: ["算命結果", "自己的經驗", "遊戲攻略", "廣告資訊"], a: 1, exp: "需要結合自己的經驗和批判性思維來檢視結果 (P.1)" },
+            { id: 12, q: "關於 Deepfake 的原理，它是使用什麼技術創建虛假內容？", options: ["傳統修圖", "生成式人工智慧", "3D 列印", "手繪技術"], a: 1, exp: "原理是使用「生成式人工智慧」創建虛假的內容 (P.2)" },
+            { id: 13, q: "Deepfake 技術可以製造出什麼看似真實的內容？", options: ["影片與圖像", "假新聞", "聲音素材", "以上皆是"], a: 3, exp: "製造出看似真實的影片和圖像，甚至假新聞 (P.2)" },
+            { id: 14, q: "觀看網路內容時，應該留意是否為何種技術合成？", options: ["藍牙技術", "深偽技術", "雲端技術", "5G 技術"], a: 1, exp: "留意這些內容是否由深偽技術合成 (P.2)" },
+            { id: 15, q: "對於深偽技術合成的內容，我們「不應該」做什麼？", options: ["查證來源", "轉傳、下載或散布", "尊重肖像權", "詢問老師"], a: 1, exp: "不轉傳、下載或散布可能由深偽技術合成的影片或圖片 (P.2)" },
+            { id: 16, q: "若發現自己或他人遭到深偽技術製作不當性影像，第一步應如何保留證據？", options: ["刪除帳號", "錄影自清", "截圖保留", "格式化電腦"], a: 2, exp: "請記得先截圖保留證據 (P.2)" },
+            { id: 17, q: "負責處理性影像申訴的專業單位是？", options: ["教育部", "衛生福利部性影像處理中心", "警察局數位組", "法務部"], a: 1, exp: "向「衛生福利部性影像處理中心」線上申訴 (P.2)" },
+            { id: 18, q: "GenAI 工具在資料取得與儲存上，目前面臨什麼樣的現況？", options: ["法令規範已完全成熟", "無需任何法律監管", "尚無完備法令與監管機制", "全球統一法律"], a: 2, exp: "都還沒有完備的法令、規範及倫理上的監管機制 (P.2)" },
+            { id: 19, q: "輸入 GenAI 的敏感訊息可能會被如何處理？", options: ["立即銷毀", "被收錄到訓練資料庫中", "加密隱藏", "轉寄給政府"], a: 1, exp: "可能會被收錄到訓練資料庫中，作為未來回應他人的內容 (P.2)" },
+            { id: 20, q: "為了保護隱私，我們應該審慎評估提供資訊的哪些特性？", options: ["機密性", "隱私性", "敏感性", "以上皆是"], a: 3, exp: "是否具有機密性、隱私性與敏感性 (P.2)" },
+            { id: 21, q: "中小學學生使用 GenAI 應遵守的最基本規範是什麼？", options: ["每日使用時數", "各平臺註冊年齡限制", "打字速度限制", "硬體規格限制"], a: 1, exp: "應遵守各平臺註冊年齡限制及相關規範 (P.2)" },
+            { id: 22, q: "國小學生建議優先使用哪一類 GenAI 服務？", options: ["成人社交 AI", "為教育目的而設計的服務", "投資型 AI", "國外新聞 AI"], a: 1, exp: "國小學生建議使用為教育目的而設計的服務 (P.2)" },
+            { id: 23, q: "下列哪一個是教育部提供的生成式 AI 學習夥伴？", options: ["e 度", "AI 老師", "小明", "聰明豆"], a: 0, exp: "如教育部因材網生成式AI學習夥伴e度 (P.2)" },
+            { id: 24, q: "教育部提供的酷英網 GenAI 工具名稱為？", options: ["E-BOT", "Cool-AI", "English-G", "AI-Reader"], a: 0, exp: "教育部酷英網E-BOT等生成式的教育工具 (P.2)" },
+            { id: 25, q: "國小學生在校使用 GenAI 必須在誰的引導下進行？", options: ["同學", "高年級學長", "教師", "保全人員"], a: 2, exp: "在校應於教師引導或指導下使用 (P.2)" },
+            { id: 26, q: "國小學生若在非在校時間使用 GenAI，應請誰陪伴？", options: ["寵物", "家長", "鄰居小孩", "虛擬好友"], a: 1, exp: "若為非在校使用，亦請家長陪伴使用 (P.2)" },
+            { id: 27, q: "國高中學生若需使用非教育目的之 GenAI 服務，需符合什麼條件？", options: ["符合年齡限制", "在校於教師引導下使用", "非在校需家長同意監督", "以上皆是"], a: 3, exp: "包含符合年齡、在校師導、在宅家導 (P.2)" },
+            { id: 28, q: "GenAI 在學習中的正確定位應該是？", options: ["代寫作業的槍手", "協助學習的工具", "思考的替代品", "唯一的正確答案來源"], a: 1, exp: "生成式人工智慧是協助學習的工具 (P.3)" },
+            { id: 29, q: "使用 GenAI 工具前，應先進行什麼步驟？", options: ["先自行閱讀與思考", "先購買付費會員", "先關閉防毒軟體", "先詢問 AI 該怎麼想"], a: 0, exp: "應先自行閱讀與思考，再視需要使用工具輔助 (P.3)" },
+            { id: 30, q: "在使用 GenAI 時，不得輸入或產生什麼樣的內容？", options: ["科學知識", "歧視、霸凌、仇恨內容", "英文作文", "旅遊計畫"], a: 1, exp: "不得輸入或產生含有歧視、霸凌、仇恨或不尊重他人之內容 (P.3)" },
+            { id: 31, q: "下列哪一項資訊「不可以」輸入 GenAI 工具？", options: ["歷史日期", "數學公式", "住址與學號", "天氣預報"], a: 2, exp: "不可以將姓名、照片、住址、學號等個資輸入 (P.3)" },
+            { id: 32, q: "若完成作業有使用 GenAI 協助潤飾，應該如何處理？", options: ["隱瞞不說", "註明所使用的工具及用途", "宣稱是自己原創", "刪除所有對話紀錄"], a: 1, exp: "應依規定註明所使用的工具及用途 (P.3)" },
+            { id: 33, q: "「代寫作業」違反了什麼規範？", options: ["資訊倫理與學術誠信", "網路速度規範", "硬體使用守則", "視力保護規範"], a: 0, exp: "遵守學校訂定之資訊倫理與學術誠信規範，不得抄襲、代寫 (P.3)" },
+            { id: 34, q: "在數位時代，對於資訊來源應保持什麼態度？", options: ["盲目相信", "高度警覺", "完全排斥", "隨意轉發"], a: 1, exp: "保持對資訊來源保持的高度警覺 (P.3)" },
+            { id: 35, q: "如何避免被 AI 的偏誤資訊誤導？", options: ["批判性地分析與評估內容", "增加使用時間", "更換不同品牌的手機", "不理會內容"], a: 0, exp: "批判性地分析和評估內容，避免被誤導 (P.3)" },
+            { id: 36, q: "遵守道德和法律規範，例如尊重什麼權利？", options: ["優先路權", "智慧財產權", "遊戲發言權", "投票權"], a: 1, exp: "例如：尊重智慧財產權 (P.3)" },
+            { id: 37, q: "數位素養能力提升的主要目的是什麼？", options: ["賺取更多金錢", "減少科技帶來的風險", "成為頂尖駭客", "讓電腦跑得更快"], a: 1, exp: "減少科技帶來的風險，讓負面影響降到最小 (P.3)" },
+            { id: 38, q: "文件附錄中提到，要求 AI 建議旅遊行程時，可能會出現什麼錯誤？", options: ["虛構景點", "不順路行程", "非當季活動", "以上皆是"], a: 3, exp: "虛構景點、不順路、非當季行程 (P.4)" },
+            { id: 39, q: "當 AI 生成的新娘圖片只有西方白紗禮服，這反映了什麼問題？", options: ["畫質太低", "忽略不同文化的觀點", "系統當機", "色彩偏誤"], a: 1, exp: "忽略其他觀點，被單一視角誤導 (P.4)" },
+            { id: 40, q: "看到煽動性的影片時，下列哪項做法是正確的？", options: ["立即轉傳到班級群組", "點選連結領取獎品", "詢問老師或家長進行查證", "留言謾罵"], a: 2, exp: "應先詢問老師或家長，也不要把未查證影片當成作業 (P.4)" },
+            { id: 41, q: "將個人學號輸入 AI 詢問問題，可能會造成什麼後果？", options: ["資安漏洞", "增加學習效率", "獲得更多折扣", "加強個人隱私"], a: 0, exp: "造成個人隱私或學業資料外洩，形成資安漏洞 (P.4)" },
+            { id: 42, q: "為什麼對年紀小的學生來說，註冊非教育用 AI 平臺風險高？", options: ["字體太小", "需提供 Email、電話等個資", "價格太貴", "操作太簡單"], a: 1, exp: "要求輸入Email、電話或住址等個人資料，風險很高 (P.5)" },
+            { id: 43, q: "學術誠信是指不將生成內容直接當作什麼？", options: ["參考資料", "原創作品", "學習筆記", "對話範例"], a: 1, exp: "不得將生成內容直接當作自己原創作品繳交 (P.3)" },
+            { id: 44, q: "關於 Deepfake 的防範，重點在於判斷其可能的？", options: ["影片解析度", "目的與動機", "下載流量", "檔案大小"], a: 1, exp: "判斷可能的目的與動機 (P.2)" },
+            { id: 45, q: "文件提到的注意事項 2.0 版本，最新核定日期是？", options: ["113年7月1日", "114年1月1日", "114年12月23日", "115年1月1日"], a: 2, exp: "中華民國114年12月23日...函核定 (P.1)" },
+            { id: 46, q: "「批判性思考」在文中的核心意義是？", options: ["專門找 AI 的麻煩", "凡事都持反對意見", "評估內容是否公平、全面或有偏見", "批評老師的教法"], a: 2, exp: "判斷其是否公平、全面或具有偏見 (P.1)" },
+            { id: 47, q: "若將 AI 生成的作文整篇交出去，這被視為？", options: ["善用科技", "創意表現", "抄襲或代寫", "學習進步"], a: 2, exp: "不得從事抄襲、代寫、作弊 (P.3)" },
+            { id: 48, q: "使用 GenAI 工具時應保持什麼樣的態度？", options: ["負責任", "隨便", "恐懼", "絕對服從"], a: 0, exp: "並以負責任的態度善用 (P.3)" },
+            { id: 49, q: "文件中提到，GenAI 的內容可能存在「文化刻板印象」，這是指？", options: ["圖片畫得很死板", "對特定群體有固定的偏見或標籤", "字體格式固定", "顏色單調"], a: 1, exp: "涉及文化刻板印象或不公平的描述 (P.1/P.3)" },
+            { id: 50, q: "「e 度」和「E-BOT」這類工具的共同特點是？", options: ["專為遊戲設計", "為教育目的而設計", "需要付費才能使用", "不需網路連接"], a: 1, exp: "建議使用為教育目的而設計的生成式人工智慧的服務 (P.2)" },
+            { id: 51, q: "為什麼不應該轉傳疑似深偽的性影像？", options: ["怕網路塞車", "避免造成當事人二度傷害", "怕被檢舉帳號", "影片畫質不好"], a: 1, exp: "切勿轉傳造成二度傷害 (P.2)" },
+            { id: 52, q: "AI 工具可能無法區分哪些資料是真實的，哪些是虛構的，這稱為？", options: ["虛構行為", "資料偏差", "系統故障", "軟體升級"], a: 1, exp: "如果這些資料本身具有成見或錯誤，結果也會存在偏差 (P.1)" },
+            { id: 53, q: "在校使用非教育目的 AI，國高中生必須具備哪項前置條件？", options: ["買新筆電", "通過 AI 考照", "符合註冊年齡限制", "穿著制服"], a: 2, exp: "需符合前述註冊年齡限制及相關規範 (P.2)" },
+            { id: 54, q: "如果老師沒規定可以使用 AI，但學生卻用它來寫作業，這違反了？", options: ["交通規則", "校規與學術誠信", "體育精神", "用電安全"], a: 1, exp: "遵守學校訂定之資訊倫理與學術誠信規範 (P.3)" },
+            { id: 55, q: "「深度偽造技術」除了臉部影像，還能模擬什麼？", options: ["指紋", "聲音素材", "體溫", "筆跡"], a: 1, exp: "利用既有的圖片、影像或聲音素材 (P.2)" },
+            { id: 56, q: "GenAI 工具的發展，對獲取知識的方式帶來了？", options: ["毀滅性打擊", "毫無變化", "新的機會和改變", "唯一的途徑"], a: 2, exp: "為社會帶來許多新的機會和改變 (P.1)" },
+            { id: 57, q: "保護個人與組織隱私時，應審慎評估哪些資訊？", options: ["家庭狀況", "學校機密", "個人照片", "以上皆是"], a: 3, exp: "包括個資、家庭、學校機密資訊等 (P.3)" },
+            { id: 58, q: "面對未經審核的網路照片，應抱持什麼心態？", options: ["先存下來再說", "不要輕易相信", "轉發給所有好友", "設定成桌面"], a: 1, exp: "不要輕易相信未經審核的影片或照片 (P.2)" },
+            { id: 59, q: "對於 GenAI 的規範，學生應展現的「素養」不包括？", options: ["理解倫理原則", "避免誤用", "盲目追求最新工具", "提升思辨能力"], a: 2, exp: "提升使用素養，理解使用的倫理原則 (P.1)" },
+            { id: 60, q: "這份注意事項 2.0 (學生版) 的主要目的是？", options: ["禁止學生使用 AI", "提升學生的 AI 使用素養", "推銷 AI 軟體", "增加考試科目"], a: 1, exp: "幫助學生提升使用素養，理解使用倫理，善用技術避開誤用 (P.1)" }
+        ];
+
+        // --- 應用程式狀態 (State) ---
+        let currentQuestions = [];
+        let currentQuestionIndex = 0;
+        let userAnswers = [];
+        let userInfo = { class: '', seat: '', name: '' };
+        let score = 0;
+        let startTime = null;
+        let currentRowId = null; // 用來記錄 Google Sheet 中的列號
+
+        // --- Google Sheet 設定 ---
+        // TODO: 請替換為您的 Google Apps Script 網頁應用程式網址
+        const GAS_URL = 'https://script.google.com/macros/s/AKfycbx-Gs5R5ECHeKT5S1ruFJMPoxsqcFIv30fpzY3pE13M9Jpl3v4659eYxspozZcl123j3A/exec';
+
+        // --- DOM Elements ---
+        const screens = {
+            start: document.getElementById('start-screen'),
+            quiz: document.getElementById('quiz-screen'),
+            result: document.getElementById('result-screen'),
+            review: document.getElementById('review-screen')
+        };
+        const inputs = {
+            class: document.getElementById('input-class'),
+            seat: document.getElementById('input-seat'),
+            name: document.getElementById('input-name')
+        };
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+
+        // --- 核心功能 (Functions) ---
+
+        // 顯示/隱藏 Loading
+        function toggleLoading(show, text = "資料處理中...") {
+            loadingText.textContent = text;
+            if (show) {
+                loadingOverlay.classList.remove('hidden');
+            } else {
+                loadingOverlay.classList.add('hidden');
+            }
+        }
+
+        // 洗牌演算法
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // 開始測驗
+        async function startQuiz() {
+            // 驗證輸入
+            if (!inputs.class.value.trim() || !inputs.seat.value.trim() || !inputs.name.value.trim()) {
+                alert("請填寫所有欄位（班級、座號、姓名）才能開始測驗。");
+                return;
+            }
+
+            userInfo = {
+                class: inputs.class.value,
+                seat: inputs.seat.value,
+                name: inputs.name.value
+            };
+
+            // 檢查是否已設定 GAS URL
+            if (GAS_URL === 'YOUR_GOOGLE_SCRIPT_URL_HERE') {
+                alert("提醒：尚未設定 Google Apps Script 網址，資料將不會上傳到試算表。");
+            } else {
+                // 傳送「開始測驗」訊號給 Google Sheet
+                toggleLoading(true, "正在建立測驗資料...");
+                try {
+                    const response = await fetch(GAS_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'start',
+                            classInput: userInfo.class,
+                            seatInput: userInfo.seat,
+                            nameInput: userInfo.name
+                        })
+                    });
+                    const result = await response.json();
+                    if (result.result === 'success') {
+                        currentRowId = result.row; // 儲存列號以便之後更新成績
+                    } else {
+                        console.error('GAS Error:', result.error);
+                        // 不阻擋測驗，但提示錯誤
+                        alert("連線試算表發生錯誤，可能無法記錄成績，請通知老師。");
+                    }
+                } catch (error) {
+                    console.error('Fetch Error:', error);
+                    alert("網路連線錯誤，無法記錄成績。");
+                } finally {
+                    toggleLoading(false);
+                }
+            }
+
+            // 準備題目
+            const shuffled = shuffleArray([...allQuestions]);
+            currentQuestions = shuffled.slice(0, 20);
+            currentQuestionIndex = 0;
+            userAnswers = new Array(20).fill(null);
+            score = 0;
+            startTime = new Date(); // 記錄開始時間
+
+            // 切換畫面
+            showScreen('quiz');
+            renderQuestion();
+        }
+
+        // 顯示指定畫面
+        function showScreen(screenName) {
+            Object.values(screens).forEach(el => el.classList.add('hidden'));
+            screens[screenName].classList.remove('hidden');
+        }
+
+        // 渲染當前題目
+        function renderQuestion() {
+            const qData = currentQuestions[currentQuestionIndex];
+            
+            // 更新進度與資訊
+            document.getElementById('user-display').textContent = `考生：${userInfo.class} / ${userInfo.seat}號 / ${userInfo.name}`;
+            document.getElementById('progress-display').textContent = `題目：${currentQuestionIndex + 1} / 20`;
+            document.getElementById('question-text').textContent = `${currentQuestionIndex + 1}. ${qData.q}`;
+
+            // 生成選項按鈕
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+
+            qData.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-option w-full text-left px-6 py-4 bg-white border-2 border-gray-200 rounded-xl hover:border-blue-400 hover:bg-blue-50 text-gray-700 font-medium text-lg flex items-center group';
+                
+                // 選項標籤 (A, B, C, D)
+                const label = ['(A)', '(B)', '(C)', '(D)'][index];
+                
+                btn.innerHTML = `<span class="text-blue-500 font-bold mr-3 group-hover:text-blue-700">${label}</span> ${opt}`;
+                btn.onclick = () => handleAnswer(index);
+                
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        // 處理作答
+        function handleAnswer(selectedIndex) {
+            userAnswers[currentQuestionIndex] = selectedIndex;
+
+            if (currentQuestionIndex < 19) {
+                currentQuestionIndex++;
+                renderQuestion();
+            } else {
+                finishQuiz();
+            }
+        }
+
+        // 結束測驗與計算分數
+        async function finishQuiz() {
+            // 計算成績
+            score = 0;
+            currentQuestions.forEach((q, idx) => {
+                if (userAnswers[idx] === q.a) {
+                    score += 5;
+                }
+            });
+
+            // 計算耗時
+            const endTime = new Date();
+            const durationMs = endTime - startTime;
+            const minutes = Math.floor(durationMs / 60000);
+            const seconds = Math.floor((durationMs % 60000) / 1000);
+            const durationStr = `${minutes}分${seconds}秒`;
+
+            // 更新 UI
+            document.getElementById('result-name').textContent = `${userInfo.class} ${userInfo.name}`;
+            document.getElementById('final-score').textContent = score;
+            const statusEl = document.getElementById('submit-status');
+            
+            // 上傳成績
+            if (GAS_URL !== 'YOUR_GOOGLE_SCRIPT_URL_HERE' && currentRowId) {
+                toggleLoading(true, "正在送出成績...");
+                try {
+                    const response = await fetch(GAS_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'finish',
+                            row: currentRowId,
+                            score: score,
+                            duration: durationStr
+                        })
+                    });
+                    const result = await response.json();
+                    if (result.result === 'success') {
+                        statusEl.textContent = "成績已成功上傳至雲端";
+                        statusEl.className = "text-sm text-green-600 mt-2 font-medium";
+                    } else {
+                        statusEl.textContent = "成績上傳失敗，請截圖保存";
+                        statusEl.className = "text-sm text-red-500 mt-2 font-medium";
+                    }
+                } catch (error) {
+                    console.error('Upload Error:', error);
+                    statusEl.textContent = "網路錯誤，成績上傳失敗";
+                    statusEl.className = "text-sm text-red-500 mt-2 font-medium";
+                } finally {
+                    toggleLoading(false);
+                }
+            } else {
+                statusEl.textContent = "（未連線至試算表，僅顯示本地成績）";
+            }
+            
+            // 處理滿分狀況
+            const reviewBtn = document.getElementById('btn-review');
+            if (score === 100) {
+                reviewBtn.textContent = "恭喜滿分！檢視題目";
+            } else {
+                reviewBtn.textContent = "錯題解析";
+            }
+
+            showScreen('result');
+        }
+
+        // 顯示錯題解析
+        function showReview() {
+            const container = document.getElementById('review-container');
+            container.innerHTML = '';
+            
+            currentQuestions.forEach((q, idx) => {
+                const userAns = userAnswers[idx];
+                const isCorrect = userAns === q.a;
+
+                // 只顯示錯誤題目 (或是滿分時顯示所有題目但標示正確)
+                if (!isCorrect || score === 100) {
+                    
+                    const card = document.createElement('div');
+                    card.className = 'bg-white border rounded-lg p-4 shadow-sm';
+                    
+                    const statusColor = isCorrect ? 'text-green-600' : 'text-red-600';
+                    const statusText = isCorrect ? '正確' : '錯誤';
+                    
+                    const optionLabels = ['(A)', '(B)', '(C)', '(D)'];
+                    
+                    card.innerHTML = `
+                        <div class="flex justify-between mb-2">
+                            <span class="font-bold text-gray-800">第 ${idx + 1} 題</span>
+                            <span class="font-bold ${statusColor}">${statusText}</span>
+                        </div>
+                        <p class="text-gray-800 font-medium mb-3">${q.q}</p>
+                        
+                        <div class="text-sm space-y-1 mb-3 bg-gray-50 p-3 rounded">
+                            <p class="${userAns === q.a ? 'text-green-600 font-bold' : 'text-red-500'}">
+                                您的回答：${optionLabels[userAns] || '未作答'} ${userAns !== null ? q.options[userAns] : ''}
+                            </p>
+                            <p class="text-green-600 font-bold">
+                                正確答案：${optionLabels[q.a]} ${q.options[q.a]}
+                            </p>
+                        </div>
+
+                        <div class="text-sm text-gray-600 border-t pt-2">
+                            <span class="font-bold text-gray-500">解析：</span>${q.exp}
+                        </div>
+                    `;
+                    container.appendChild(card);
+                }
+            });
+
+            if (score === 100 && container.innerHTML === '') {
+                 container.innerHTML = '<p class="text-center text-gray-500">恭喜你全部答對！太厲害了！</p>';
+            } else if (container.innerHTML === '') {
+                container.innerHTML = '<p class="text-center text-gray-500">沒有錯誤題目。</p>';
+            }
+
+            showScreen('review');
+        }
+
+        // 從解析頁面返回結果頁
+        function backToResult() {
+            showScreen('result');
+        }
+
+    </script>
+</body>
+</html>
